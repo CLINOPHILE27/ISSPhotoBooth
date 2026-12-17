@@ -71,7 +71,15 @@ button.primary{background:var(--accent);border-color:var(--accent);color:#fff;fo
     </div>
     <div class="row">
       <label>Caption <input type="text" id="caption" value="PHOTO BOOTH" size="24"></label>
-      <label>Frame style <select id="style"><option value="candy">Pink candy Christmas</option><option value="solid">Solid color</option></select></label>
+      <label>Frame style <select id="style">
+        <option value="candy">Pink candy Christmas</option>
+        <option value="blue">Blue Christmas</option>
+        <option value="silver">Silver Christmas</option>
+        <option value="green">Green Christmas</option>
+        <option value="gold">Gold Christmas</option>
+        <option value="red">Red Christmas</option>
+        <option value="solid">Solid color</option>
+      </select></label>
       <label>Solid color <input type="color" id="color" value="#ffffff"></label>
       <label>Format <select id="fmt"><option value="png">PNG</option><option value="jpg">JPG</option></select></label>
     </div>
@@ -93,6 +101,30 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const setStatus = t => $('status').textContent = t;
 const mode = () => +document.querySelector('input[name=mode]:checked').value;
 const complete = () => !busy && shots.length > 0 && shots.length === total;
+
+/* ---------- load Inborn Personal Use directly for Canvas ---------- */
+let fontLoaded = false;
+async function loadInbornFont() {
+  const fontName = 'Inborn Personal Use';
+  try {
+    const ff = new FontFace(fontName, 'url("InbornPersonalUse.ttf")');
+    await ff.load();
+    document.fonts.add(ff);
+    fontLoaded = true;
+  } catch (e) {
+    console.warn('Could not load InbornPersonalUse.ttf, trying fallback path:', e);
+    try {
+      const ff2 = new FontFace(fontName, 'url("Inborn-Personal-Use.ttf")');
+      await ff2.load();
+      document.fonts.add(ff2);
+      fontLoaded = true;
+    } catch (e2) {
+      console.warn('Inborn font file not found. Put InbornPersonalUse.ttf next to the HTML file.', e2);
+    }
+  }
+  if (document.fonts && document.fonts.ready) await document.fonts.ready;
+  render();
+}
 
 /* ---------- camera ---------- */
 async function startCam(deviceId) {
@@ -135,14 +167,22 @@ function isDark(hex) {
   return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) < 140;
 }
 
-/* ---------- pink candy Christmas frame ---------- */
-const RED = '#d4143c';
-function candyBorder(x, W, H, pad) {
+/* ---------- theme definitions ---------- */
+const THEMES = {
+  blue:   { g:['#3a6fd8','#123a7a','#071f4d'], border:'#dbe4f5', stripe:'#9fb8e8', accent:'#cfe0ff', text:'#ffffff', spr:['#ffffff','#9fb8e8','#cfe0ff','#e6c04a'] },
+  silver: { g:['#e6e8ee','#b9bcc6','#8a8d98'], border:'#ffffff', stripe:'#8a8d98', accent:'#ffffff', text:'#2a2a30', spr:['#ffffff','#c9ccd4','#8a8d98','#f2f4f8'] },
+  green:  { g:['#2f9e5f','#0f6b3a','#064a27'], border:'#e8f5ec', stripe:'#7fd6a0', accent:'#d9f2e2', text:'#ffffff', spr:['#ffffff','#7fd6a0','#e6c04a','#d4143c'] },
+  gold:   { g:['#f3d27a','#c99a2e','#8a6415'], border:'#fff6dc', stripe:'#a97c1e', accent:'#fff0c2', text:'#3a2a05', spr:['#ffffff','#fff0c2','#a97c1e','#d4143c'] },
+  red:    { g:['#e0405a','#b01030','#6d0a1e'], border:'#ffe3e8', stripe:'#ff8fa3', accent:'#ffd0d8', text:'#ffffff', spr:['#ffffff','#ffd0d8','#ffe08a','#1b9e5a'] }
+};
+
+/* ---------- ornaments ---------- */
+function candyBorder(x, W, H, pad, light, dark) {
   const bw = Math.round(pad * 0.3), s = bw * 1.4;
   x.save();
   x.beginPath(); x.rect(0, 0, W, H); x.rect(bw, bw, W - 2 * bw, H - 2 * bw); x.clip('evenodd');
-  x.fillStyle = '#fff'; x.fillRect(0, 0, W, H);
-  x.fillStyle = RED;
+  x.fillStyle = light; x.fillRect(0, 0, W, H);
+  x.fillStyle = dark;
   for (let i = -H; i < W + H; i += s * 2) {
     x.beginPath(); x.moveTo(i, 0); x.lineTo(i + s, 0); x.lineTo(i + s + H, H); x.lineTo(i + H, H); x.fill();
   }
@@ -151,7 +191,7 @@ function candyBorder(x, W, H, pad) {
 function peppermint(x, cx, cy, r) {
   x.save(); x.translate(cx, cy);
   x.beginPath(); x.arc(0, 0, r, 0, Math.PI * 2); x.fillStyle = '#fff'; x.fill();
-  x.fillStyle = RED;
+  x.fillStyle = '#d4143c';
   for (let k = 0; k < 8; k++) {
     x.beginPath(); x.moveTo(0, 0); x.arc(0, 0, r, k * Math.PI / 4, k * Math.PI / 4 + Math.PI / 8); x.closePath(); x.fill();
   }
@@ -159,12 +199,32 @@ function peppermint(x, cx, cy, r) {
   x.beginPath(); x.arc(0, 0, r - x.lineWidth / 2, 0, Math.PI * 2); x.stroke();
   x.restore();
 }
-function sprinkles(x, W, fy, footer, pad, k) {
+function snowflake(x, cx, cy, r, color) {
+  x.save(); x.translate(cx, cy);
+  x.strokeStyle = color || '#ffffff'; x.lineWidth = Math.max(2, r * 0.12); x.lineCap = 'round';
+  for (let a = 0; a < 6; a++) {
+    x.rotate(Math.PI / 3);
+    x.beginPath(); x.moveTo(0, 0); x.lineTo(0, -r); x.stroke();
+    x.beginPath(); x.moveTo(0, -r * 0.55); x.lineTo(-r * 0.28, -r * 0.82); x.stroke();
+    x.beginPath(); x.moveTo(0, -r * 0.55); x.lineTo(r * 0.28, -r * 0.82); x.stroke();
+  }
+  x.restore();
+}
+function ornament(x, cx, cy, r, fill, cap) {
+  x.save(); x.translate(cx, cy);
+  x.beginPath(); x.arc(0, 0, r, 0, Math.PI * 2); x.fillStyle = fill; x.fill();
+  x.lineWidth = Math.max(2, r * 0.12); x.strokeStyle = cap || '#fff';
+  x.beginPath(); x.arc(0, 0, r, 0, Math.PI * 2); x.stroke();
+  x.fillStyle = cap || '#fff';
+  x.fillRect(-r * 0.25, -r * 1.15, r * 0.5, r * 0.35);
+  x.restore();
+}
+function sprinkles(x, W, fy, footer, pad, k, cols) {
   let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const cols = ['#ffffff', RED, '#1b9e5a', '#ffe08a'];
+  cols = cols || ['#ffffff', '#d4143c', '#1b9e5a', '#ffe08a'];
   for (let i = 0; i < 48; i++) {
     const px = pad + rnd() * (W - 2 * pad), py = fy + 10 + rnd() * (footer - pad * 0.7 - 10);
-    x.save(); x.translate(px, py); x.fillStyle = cols[i % 4];
+    x.save(); x.translate(px, py); x.fillStyle = cols[i % cols.length];
     if (i % 3 === 0) { x.beginPath(); x.arc(0, 0, (3 + rnd() * 4) * k, 0, Math.PI * 2); x.fill(); }
     else { x.rotate(rnd() * Math.PI); x.fillRect(-7 * k, -2.5 * k, 14 * k, 5 * k); }
     x.restore();
@@ -177,31 +237,61 @@ function render() {
   const W = tw + 2 * pad, H = pad + total * th + (total - 1) * gap + footer;
   result.width = W; result.height = H;
   const x = result.getContext('2d');
-  const candy = $('style').value === 'candy';
-  const bg = $('color').value, fg = candy ? '#c8102e' : (isDark(bg) ? '#fff' : '#000');
+  const style = $('style').value;
+  const theme = THEMES[style];
+  const candy = style === 'candy';
+  const bg = $('color').value;
+
+  let fg;
+  if (candy) fg = '#c8102e';
+  else if (theme) fg = theme.text;
+  else fg = isDark(bg) ? '#fff' : '#000';
+
   if (candy) {
     const g = x.createLinearGradient(0, 0, 0, H);
     g.addColorStop(0, '#ffd6e7'); g.addColorStop(1, '#ff9fc6'); x.fillStyle = g;
+  } else if (theme) {
+    const g = x.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, theme.g[0]); g.addColorStop(0.5, theme.g[1]); g.addColorStop(1, theme.g[2]);
+    x.fillStyle = g;
   } else x.fillStyle = bg;
   x.fillRect(0, 0, W, H);
+
   const fy = pad + total * th + (total - 1) * gap;
   const k = total === 1 ? 1 : 0.55;
-  if (candy) sprinkles(x, W, fy, footer, pad, total === 1 ? 1 : 0.7);
+  if (candy) sprinkles(x, W, fy, footer, pad, k, ['#ffffff', '#d4143c', '#1b9e5a', '#ffe08a']);
+  if (theme) sprinkles(x, W, fy, footer, pad, k, theme.spr);
+
   for (let i = 0; i < total; i++) {
     const y = pad + i * (th + gap);
     if (shots[i]) x.drawImage(shots[i], pad, y, tw, th);
     else { x.fillStyle = '#6b6b75'; x.fillRect(pad, y, tw, th); }
     if (candy) { x.lineWidth = 6; x.strokeStyle = '#fff'; x.strokeRect(pad - 3, y - 3, tw + 6, th + 6); }
+    if (theme) { x.lineWidth = 6; x.strokeStyle = theme.border; x.strokeRect(pad - 3, y - 3, tw + 6, th + 6); }
   }
+
   if (candy) {
-    candyBorder(x, W, H, pad);
+    candyBorder(x, W, H, pad, '#ffffff', '#d4143c');
     const r = pad / 2;
     [[r, r], [W - r, r], [r, H - r], [W - r, H - r]].forEach(([cx, cy]) => peppermint(x, cx, cy, r));
   }
+  if (theme) {
+    candyBorder(x, W, H, pad, theme.border, theme.stripe);
+    const r = pad * 0.55;
+    const corners = [[r, r], [W - r, r], [r, H - r], [W - r, H - r]];
+    if (style === 'blue' || style === 'silver') {
+      corners.forEach(([cx, cy]) => snowflake(x, cx, cy, r, theme.accent));
+    } else if (style === 'green' || style === 'gold' || style === 'red') {
+      corners.forEach(([cx, cy]) => ornament(x, cx, cy, r, theme.stripe, theme.accent));
+    }
+  }
+
+  /* ----- result border text in Inborn Personal Use ----- */
+  const fontFamily = `"Inborn Personal Use", "Segoe UI", Arial, sans-serif`;
   x.fillStyle = fg; x.textAlign = 'center'; x.textBaseline = 'middle';
-  x.font = `bold ${Math.round(80 * k) + 8}px "Segoe UI", Arial, sans-serif`;
+  x.font = `bold ${Math.round(80 * k) + 8}px ${fontFamily}`;
   x.fillText($('caption').value.trim(), W / 2, fy + footer * 0.36);
-  x.font = `${Math.round(44 * k) + 6}px "Segoe UI", Arial, sans-serif`;
+  x.font = `${Math.round(44 * k) + 6}px ${fontFamily}`;
   x.fillText(new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }), W / 2, fy + footer * 0.72);
 }
 
@@ -266,7 +356,8 @@ document.addEventListener('keydown', e => {
   if (e.code === 'Space' && !/INPUT|SELECT|TEXTAREA|BUTTON/.test(document.activeElement.tagName)) { e.preventDefault(); capture(); }
 });
 
-render(); buttons();
+loadInbornFont();
+buttons();
 startCam().then(buttons);
 </script>
 </body>
