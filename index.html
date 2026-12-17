@@ -5,17 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Photo Booth</title>
 <style>
-@font-face{
-  font-family:"Scrypta Personal Use";
-  src:url("scryptapersonalusebolditalic-3eop.ttf") format("truetype");
-  font-weight:700;
-  font-style:italic;
-  font-display:block;
-}
 :root{--bg:#f4f4f7;--panel:#ffffff;--text:#1d1d22;--muted:#6b6b75;--accent:#e4405f;--border:#d8d8e0;--stage:#000}
 @media (prefers-color-scheme:dark){:root{--bg:#1e1e24;--panel:#2b2b33;--text:#eaeaea;--muted:#a0a0ab;--accent:#ff5c7a;--border:#44444f}}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font:15px/1.4 "Scrypta Personal Use","Segoe UI",system-ui,sans-serif;padding:16px}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.4 "Inborn Personal Use","Segoe UI",system-ui,sans-serif;padding:16px}
 h1{font-size:20px;margin:0 0 12px}
 .wrap{display:flex;flex-wrap:wrap;gap:16px;max-width:1100px;margin:0 auto}
 .card{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:12px}
@@ -109,16 +102,25 @@ const setStatus = t => $('status').textContent = t;
 const mode = () => +document.querySelector('input[name=mode]:checked').value;
 const complete = () => !busy && shots.length > 0 && shots.length === total;
 
-/* ---------- load Scrypta Personal Use directly for Canvas ---------- */
-const FONT_NAME = 'Scrypta Personal Use';
-const FONT_FILE = 'scryptapersonalusebolditalic-3eop.ttf';
-async function loadScryptaFont() {
+/* ---------- load Inborn Personal Use directly for Canvas ---------- */
+let fontLoaded = false;
+async function loadInbornFont() {
+  const fontName = 'Inborn Personal Use';
   try {
-    const ff = new FontFace(FONT_NAME, `url("${FONT_FILE}")`, { weight: '700', style: 'italic' });
+    const ff = new FontFace(fontName, 'url("InbornPersonalUse.ttf")');
     await ff.load();
     document.fonts.add(ff);
+    fontLoaded = true;
   } catch (e) {
-    console.warn('Could not load ' + FONT_FILE + ' — make sure it is in the same folder as the HTML file.', e);
+    console.warn('Could not load InbornPersonalUse.ttf, trying fallback path:', e);
+    try {
+      const ff2 = new FontFace(fontName, 'url("Inborn-Personal-Use.ttf")');
+      await ff2.load();
+      document.fonts.add(ff2);
+      fontLoaded = true;
+    } catch (e2) {
+      console.warn('Inborn font file not found. Put InbornPersonalUse.ttf next to the HTML file.', e2);
+    }
   }
   if (document.fonts && document.fonts.ready) await document.fonts.ready;
   render();
@@ -284,12 +286,12 @@ function render() {
     }
   }
 
-  /* ----- result border text in Scrypta Personal Use Bold Italic ----- */
-  const fontFamily = `"${FONT_NAME}", "Segoe UI", Arial, sans-serif`;
+  /* ----- result border text in Inborn Personal Use ----- */
+  const fontFamily = `"Inborn Personal Use", "Segoe UI", Arial, sans-serif`;
   x.fillStyle = fg; x.textAlign = 'center'; x.textBaseline = 'middle';
-  x.font = `italic 700 ${Math.round(80 * k) + 8}px ${fontFamily}`;
+  x.font = `bold ${Math.round(80 * k) + 8}px ${fontFamily}`;
   x.fillText($('caption').value.trim(), W / 2, fy + footer * 0.36);
-  x.font = `italic 700 ${Math.round(44 * k) + 6}px ${fontFamily}`;
+  x.font = `${Math.round(44 * k) + 6}px ${fontFamily}`;
   x.fillText(new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }), W / 2, fy + footer * 0.72);
 }
 
@@ -354,7 +356,7 @@ document.addEventListener('keydown', e => {
   if (e.code === 'Space' && !/INPUT|SELECT|TEXTAREA|BUTTON/.test(document.activeElement.tagName)) { e.preventDefault(); capture(); }
 });
 
-loadScryptaFont();
+loadInbornFont();
 buttons();
 startCam().then(buttons);
 </script>
